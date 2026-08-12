@@ -1,6 +1,18 @@
-# AppointAI Backend
+# AppointAI
 
-Backend API for **AppointAI**, an AI-powered appointment management platform. The backend provides the services required to manage users, appointments, scheduling, and communication between the AppointAI frontend and server-side application.
+**AppointAI** is an intelligent **voice AI** appointment scheduling agent for clinics or practices that autonomously handles 
+appointment booking, rescheduling, and cancellation over live phone calls.
+
+The system uses a real-time voice pipeline:
+- **Telephony:** Twilio (inbound/outbound calls)
+- **Speech-to-Text:** Deepgram
+- **LLM / reasoning:** OpenAI (tool-calling to book, reschedule, cancel appointments)
+- **Text-to-Speech:** Cartesia
+
+The LLM layer doesn't just converse, it calls backend tools to check availability, 
+create/modify/cancel appointments in the database, and confirm the outcome back to 
+the caller in real time, with the backend enforcing validation before any write 
+actually commits.
 
 **Frontend:** [AppointAI Frontend](https://github.com/Manahil-04/AppointAI-Frontend)
 

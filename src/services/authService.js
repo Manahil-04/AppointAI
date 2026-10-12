@@ -14,7 +14,7 @@ exports.createUser = async (data) => {
     if (data.gender === "Female") {
       tag = "girl";
     }
-m
+
     const profilephoto = `https://avatar.iran.liara.run/public/${tag}?username=${username}`;
     const existingUser = await User.findOne({ email: data.email })
     if (existingUser) {
@@ -42,6 +42,7 @@ m
 
     return {
       _id: newUser._id,
+      name: newUser.name,
       username: newUser.username,
       email: newUser.email,
       profilephoto: newUser.profilephoto,

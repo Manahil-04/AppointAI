@@ -62,7 +62,6 @@ const userSchema = mongoose.Schema({
       maxlength: 45,
       unique: true,
       sparse: true,
-      default: null,
     },
     gender: {
         type: String,
@@ -92,6 +91,11 @@ const userSchema = mongoose.Schema({
         type: String,
         default: "Active",
         required: false,
+    },
+    // Set once the built-in voice agents have been added to this account.
+    agentsSeededAt: {
+        type: Date,
+        default: null,
     }
 }, { timestamps: true });
 

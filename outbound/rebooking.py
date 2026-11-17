@@ -386,6 +386,8 @@ from livekit.plugins import (
 )
 from livekit.plugins.turn_detector.english import EnglishModel
 
+from call_report import CallReporter
+
 # load environment variables, this is optional, only used for local development
 load_dotenv(dotenv_path=".env")
 
@@ -489,9 +491,9 @@ class RebookAgent(Agent):
         """Called when the user wants to end the call"""
         logger.info(f"ending the call for {self.participant.identity}")
         
-        current_speech = ctx.session.current_speech
-        if current_speech:
-            await current_speech.wait_for_playout()
+        # Let the goodbye finish playing before hanging up.
+        
+        await ctx.wait_for_playout()
 
         await self.hangup()
 
@@ -650,11 +652,25 @@ async def entrypoint(ctx: JobContext):
         vad=silero.VAD.load(),
         stt=deepgram.STT(),
         tts=elevenlabs.TTS(),
-        llm=google.LLM(model="gemini-3-flash-preview"),
+        llm=google.LLM(
+            model="gemini-3-flash-preview",
+            # .env names the key GEMINI_API_KEY; the plugin only auto-reads GOOGLE_API_KEY.
+            api_key=os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY"),
+        ),
     )
 
     # start the session first before dialing, to ensure that when the user picks up
     # the agent does not miss anything the user says
+    # logs per-turn latency and saves the call (transcript + latency) to the app
+    reporter = CallReporter(
+        ctx,
+        session,
+        agent="Rebooking Agent",
+        purpose="Missed appointment rebooking",
+        contact_name=patient_info.get("patient_name") or phone_number,
+        phone=phone_number,
+    )
+
     session_started = asyncio.create_task(
         session.start(
             agent=agent,
@@ -683,6 +699,7 @@ async def entrypoint(ctx: JobContext):
         await session_started
         participant = await ctx.wait_for_participant(identity=participant_identity)
         logger.info(f"participant joined: {participant.identity}")
+        reporter.mark_answered()
 
         agent.set_participant(participant)
 

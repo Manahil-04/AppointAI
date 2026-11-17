@@ -487,6 +487,8 @@ from livekit.plugins import (
 )
 from livekit.plugins.turn_detector.english import EnglishModel
 
+from call_report import CallReporter
+
 # load environment variables, this is optional, only used for local development
 load_dotenv(dotenv_path=".env")
 
@@ -497,6 +499,23 @@ outbound_trunk_id = os.getenv("SIP_OUTBOUND_TRUNK_ID")
 
 # Dummy database simulation for new patients needing intake
 NEW_PATIENTS_DB = {
+    # Test entry for a live call test (2026-10). Safe to remove.
+    "+923137704026": {
+        "patient_name": "Emily Johnson",
+        "patient_id": "PAT-TEST",
+        "registration_date": "2025-07-01",
+        "forms_sent_date": "2025-07-01",
+        "secure_link": "https://portal.dentalclinic.com/intake/PAT001",
+        "practice_name": "Bright Smile Dental",
+        "doctor_assigned": "Dr. Smith",
+        "appointment_scheduled": "2025-07-10 at 2:00 PM",
+        "status": "forms_pending",
+        "forms_completed": False,
+        "id_uploaded": False,
+        "insurance_uploaded": False,
+        "follow_up_attempts": 0,
+        "preferred_contact": "phone"
+    },
     "+17372105716": {
         "patient_name": "Emily Johnson",
         "patient_id": "PAT001",
@@ -617,9 +636,9 @@ class IntakeAgent(Agent):
         """Called when the user wants to end the call"""
         logger.info(f"ending the call for {self.participant.identity}")
         
-        current_speech = ctx.session.current_speech
-        if current_speech:
-            await current_speech.wait_for_playout()
+        # Let the goodbye finish playing before hanging up.
+        
+        await ctx.wait_for_playout()
 
         await self.hangup()
 
@@ -857,11 +876,25 @@ async def entrypoint(ctx: JobContext):
         vad=silero.VAD.load(),
         stt=deepgram.STT(),
         tts=elevenlabs.TTS(),
-        llm=google.LLM(model="gemini-3-flash-preview"),
+        llm=google.LLM(
+            model="gemini-3-flash-preview",
+            # .env names the key GEMINI_API_KEY; the plugin only auto-reads GOOGLE_API_KEY.
+            api_key=os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY"),
+        ),
     )
 
     # start the session first before dialing, to ensure that when the user picks up
     # the agent does not miss anything the user says
+    # logs per-turn latency and saves the call (transcript + latency) to the app
+    reporter = CallReporter(
+        ctx,
+        session,
+        agent="Intake Agent",
+        purpose="New patient intake forms",
+        contact_name=patient_info.get("patient_name") or phone_number,
+        phone=phone_number,
+    )
+
     session_started = asyncio.create_task(
         session.start(
             agent=agent,
@@ -890,6 +923,7 @@ async def entrypoint(ctx: JobContext):
         await session_started
         participant = await ctx.wait_for_participant(identity=participant_identity)
         logger.info(f"participant joined: {participant.identity}")
+        reporter.mark_answered()
 
         agent.set_participant(participant)
 

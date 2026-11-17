@@ -20,6 +20,26 @@ const createCall = async (req, res) => {
   }
 };
 
+// Record a call reported by the voice runtime
+const ingestCall = async (req, res) => {
+  try {
+    const call = await callService.upsertReportedCall(req.body);
+    res.status(201).json({
+      code: 201,
+      success: true,
+      message: 'Call recorded successfully',
+      data: { _id: call._id },
+    });
+  } catch (err) {
+    res.status(500).json({
+      code: 500,
+      success: false,
+      message: 'Failed to record call',
+      data: { error: err.message },
+    });
+  }
+};
+
 // Get all calls
 const getAllCalls = async (req, res) => {
   try {
@@ -164,6 +184,7 @@ const getAverageDurationByAgent = async (req, res) => {
 
 module.exports = {
   createCall,
+  ingestCall,
   getAllCalls,
   getInboundCalls,
   getOutboundCalls,

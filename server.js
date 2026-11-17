@@ -31,10 +31,12 @@ const userRoutes = require('./src/routes/userRoutes.js');
 const callRoutes = require('./src/routes/callRoutes.js')
 const agentRoutes = require('./src/routes/agentRoutes.js');
 const assistanceRoutes = require('./src/routes/assistanceRoutes.js');
+const ingestRoutes = require('./src/routes/ingestRoutes.js');
 
 app.use('/protected', authenticateToken);
 
 app.use('/auth', authRoutes);
+app.use('/ingest', ingestRoutes);
 app.use('/protected/users', userRoutes);
 app.use('/protected/calls', callRoutes);
 app.use('/protected/agents', agentRoutes);

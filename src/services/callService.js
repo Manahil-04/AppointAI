@@ -5,6 +5,15 @@ const createCall = async (callData) => {
   return await Call.create(callData);
 };
 
+// Insert or update a call reported by the voice runtime, keyed by externalId
+const upsertReportedCall = async (callData) => {
+  return await Call.findOneAndUpdate(
+    { externalId: callData.externalId },
+    { $set: callData },
+    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+  );
+};
+
 // Fetch all calls
 const getAllCalls = async () => {
   return await Call.find().sort({ createdAt: -1 });
@@ -48,6 +57,7 @@ const getAverageDurationByAgent = async (agentName) => {
 };
 
 module.exports = {
+  upsertReportedCall,
   createCall,
   getAllCalls,
   getInboundCalls,

@@ -17,6 +17,28 @@ const createCall = {
   }),
 };
 
+const latencyStat = Joi.object({
+  avg: Joi.number(), p50: Joi.number(), p95: Joi.number(), max: Joi.number(), n: Joi.number().integer(),
+});
+
+// Call reported by the voice runtime. Re-sending the same externalId updates the call.
+const ingestCall = {
+  body: createCall.body.keys({
+    duration: Joi.number().min(0).required(),
+    externalId: Joi.string().max(200).required(),
+    startedAt: Joi.date().iso().optional(),
+    endedAt: Joi.date().iso().optional(),
+    transcript: Joi.array().max(500).items(Joi.object({
+      role: Joi.string().valid('agent', 'contact').required(),
+      text: Joi.string().allow('').max(5000).required(),
+      at: Joi.date().iso().optional(),
+      interrupted: Joi.boolean().optional(),
+      latency: Joi.object().pattern(Joi.string(), Joi.number()).optional(),
+    })).optional(),
+    latency: Joi.object().pattern(Joi.string(), latencyStat).optional(),
+  }),
+};
+
 // No body validations needed for GET routes, but for params-based routes:
 const getCallsByAgent = {
   params: Joi.object().keys({
@@ -32,6 +54,7 @@ const getAverageDurationByAgent = {
 
 module.exports = {
   createCall,
+  ingestCall,
   getCallsByAgent,
   getAverageDurationByAgent,
 };

@@ -488,6 +488,7 @@ from livekit.plugins import (
 from livekit.plugins.turn_detector.english import EnglishModel
 
 from call_report import CallReporter
+from voice_style import PHONE_STYLE, make_llm, make_tts
 
 # load environment variables, this is optional, only used for local development
 load_dotenv(dotenv_path=".env")
@@ -582,7 +583,7 @@ class IntakeAgent(Agent):
             Be warm, professional, and helpful at all times. Speak naturally and conversationally.
             
             IMPORTANT: When the call connects, greet the patient immediately. Do not wait for them to speak first.
-            Start by saying: "Hello, this is the Patient Intake Assistant from {patient_info['practice_name']} calling to help you complete your new patient forms."
+            You have already greeted them and asked if you're speaking with the right person.
             
             Patient details:
             {patient_details}
@@ -592,9 +593,9 @@ class IntakeAgent(Agent):
             2. Confirm their identity by asking for their name
             3. Explain that you're calling to help them complete their new patient intake forms
             4. Ask if they have access to a computer or smartphone to complete the forms
-            5. Provide the secure portal link verbally if they need it
+            5. Offer to text them the secure portal link (never read the link aloud)
             6. Guide them through what forms need to be completed
-            7. Walk them through the process step-by-step over the phone
+            7. If they want help, guide them one small step at a time
             8. Answer any questions about the forms or the upcoming appointment
             9. Confirm they have everything they need to complete the intake
             10. Schedule a follow-up call if needed
@@ -610,7 +611,7 @@ class IntakeAgent(Agent):
             
             Be patient and helpful. Many patients are not tech-savvy and may need detailed guidance.
             Always confirm they understand the process before ending the call.
-            """
+            """ + PHONE_STYLE
         )
         self.participant: rtc.RemoteParticipant | None = None
         self.patient_info = patient_info
@@ -686,9 +687,9 @@ class IntakeAgent(Agent):
         self,
         ctx: RunContext,
     ):
-        """Provide the secure portal link verbally to the patient
+        """Text the secure portal link to the patient's phone (never read it aloud)
         """
-        logger.info(f"providing portal link verbally to {self.participant.identity}")
+        logger.info(f"texting portal link to {self.participant.identity}")
         
         phone_number = self.dial_info["phone_number"]
         if phone_number in NEW_PATIENTS_DB:
@@ -699,9 +700,8 @@ class IntakeAgent(Agent):
         await asyncio.sleep(1)  # Simulate lookup
         
         return {
-            "status": "provided",
-            "link": secure_link,
-            "message": f"I can provide you the secure link now. Please have a pen ready to write this down. The link is: {secure_link}"
+            "status": "sent_by_text",
+            "message": "The secure link has been texted to the patient. Tell them it's on its way; don't read it aloud.",
         }
 
     @function_tool()
@@ -875,12 +875,8 @@ async def entrypoint(ctx: JobContext):
         turn_detection=EnglishModel(),
         vad=silero.VAD.load(),
         stt=deepgram.STT(),
-        tts=elevenlabs.TTS(),
-        llm=google.LLM(
-            model="gemini-3-flash-preview",
-            # .env names the key GEMINI_API_KEY; the plugin only auto-reads GOOGLE_API_KEY.
-            api_key=os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY"),
-        ),
+        tts=make_tts(),
+        llm=make_llm(),
     )
 
     # start the session first before dialing, to ensure that when the user picks up
@@ -929,9 +925,11 @@ async def entrypoint(ctx: JobContext):
 
         # IMPORTANT: Start speaking immediately when call connects
         # Use generate_reply to make the agent greet the patient first
-        await session.generate_reply(
-            instructions="Greet the patient immediately. Start by saying: 'Hello, this is the Patient Intake Assistant from Bright Smile Dental calling to help you complete your new patient forms.' Then confirm their identity by asking for their name.",
-            allow_interruptions=True
+        # a fixed greeting plays instantly instead of waiting on the LLM
+        first_name = (patient_info.get("patient_name") or "").split(" ")[0] or "there"
+        await session.say(
+            f"Hi, this is the patient assistant at {patient_info.get('practice_name', 'the clinic')}, calling about your new patient forms. Am I speaking with {first_name}?",
+            allow_interruptions=True,
         )
 
     except api.TwirpError as e:

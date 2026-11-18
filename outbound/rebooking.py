@@ -387,6 +387,7 @@ from livekit.plugins import (
 from livekit.plugins.turn_detector.english import EnglishModel
 
 from call_report import CallReporter
+from voice_style import PHONE_STYLE, make_llm, make_tts
 
 # load environment variables, this is optional, only used for local development
 load_dotenv(dotenv_path=".env")
@@ -465,7 +466,7 @@ class RebookAgent(Agent):
             
             When suggesting available slots, be helpful and ask about their preferences for day/time.
             Always confirm the final appointment details before ending the call.
-            """
+            """ + PHONE_STYLE
         )
         self.participant: rtc.RemoteParticipant | None = None
         self.patient_info = patient_info
@@ -651,12 +652,8 @@ async def entrypoint(ctx: JobContext):
         turn_detection=EnglishModel(),
         vad=silero.VAD.load(),
         stt=deepgram.STT(),
-        tts=elevenlabs.TTS(),
-        llm=google.LLM(
-            model="gemini-3-flash-preview",
-            # .env names the key GEMINI_API_KEY; the plugin only auto-reads GOOGLE_API_KEY.
-            api_key=os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY"),
-        ),
+        tts=make_tts(),
+        llm=make_llm(),
     )
 
     # start the session first before dialing, to ensure that when the user picks up
@@ -705,9 +702,11 @@ async def entrypoint(ctx: JobContext):
 
         # IMPORTANT: Start speaking immediately when call connects
         # Use generate_reply to make the agent greet the patient first
-        await session.generate_reply(
-            instructions="Greet the patient immediately. Start by saying: 'Hello, this is your Virtual Health Assistant calling about your recent missed appointment.' Then confirm their identity by asking for their name.",
-            allow_interruptions=True
+        # a fixed greeting plays instantly instead of waiting on the LLM
+        first_name = (patient_info.get("patient_name") or "").split(" ")[0] or "there"
+        await session.say(
+            f"Hi, this is the appointment assistant from {patient_info.get('doctor', 'your doctor')}'s office. Am I speaking with {first_name}?",
+            allow_interruptions=True,
         )
 
     except api.TwirpError as e:

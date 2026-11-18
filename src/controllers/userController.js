@@ -15,6 +15,20 @@ const getAllUsers = async (req, res) => {
   }
 };
 
+// Get Current Authenticated User
+const getMe = async (req, res) => {
+  try {
+    const { id, accessToken } = req.user;
+    const user = await userService.getUserById(id);
+    if (!user) {
+      return res.sendResponse(404, false, 'User not found');
+    }
+    res.sendResponse(200, true, 'Current user fetched successfully', user, accessToken);
+  } catch (error) {
+    res.sendResponse(500, false, error.message);
+  }
+};
+
 // Get User by ID
 const getUserById = async (req, res) => {
   try {
@@ -59,6 +73,7 @@ const deleteUser = async (req, res) => {
 
 module.exports = {
   getAllUsers,
+  getMe,
   getUserById,
   updateUser,
   deleteUser,

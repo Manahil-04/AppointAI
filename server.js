@@ -14,7 +14,6 @@ const io = new Server(server, {
         origin: [
           "http://localhost:5173",
           "https://client-dashboard-beige.vercel.app/",
-          "https://client-dashboard-p0nu7cv71-shazamchs-projects.vercel.app/"
           ],
         methods: ['GET', 'POST'],
         credentials: true,
@@ -30,13 +29,18 @@ app.use(responseHandler);
 const authRoutes = require('./src/routes/authRoutes.js');
 const userRoutes = require('./src/routes/userRoutes.js');
 const callRoutes = require('./src/routes/callRoutes.js')
+const agentRoutes = require('./src/routes/agentRoutes.js');
+const assistanceRoutes = require('./src/routes/assistanceRoutes.js');
+const ingestRoutes = require('./src/routes/ingestRoutes.js');
 
 app.use('/protected', authenticateToken);
 
 app.use('/auth', authRoutes);
+app.use('/ingest', ingestRoutes);
 app.use('/protected/users', userRoutes);
-// app.use('/protected/calls', callRoutes);
-app.use('/calls', callRoutes);
+app.use('/protected/calls', callRoutes);
+app.use('/protected/agents', agentRoutes);
+app.use('/protected/assistance-requests', assistanceRoutes);
 
 const port = process.env.PORT || 3000;
 const dbConnect = require('./src/utils/dbConnect.js');
